@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Jäätelötutka</title>
+  <meta name="description" content="Suomen jäätelökioskit kartalla Oiva-tarkastusten arvosanoilla. Löydä lähin testattu kioski, myös matkan varrelta.">
+  <meta name="theme-color" content="#1597c3">
+
+  <!-- Social previews. og:image MUST be an absolute URL: link scrapers do not
+       resolve relative paths and do not run JavaScript. Update the three absolute
+       URLs below if the site ever moves off jaatelo.jukkan.com. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jäätelötutka">
+  <meta property="og:locale" content="fi_FI">
+  <meta property="og:title" content="Jäätelötutka – Suomen jäätelökioskit kartalla">
+  <meta property="og:description" content="242 jäätelökioskia Oiva-arvosanoineen. Etsi lähin testattu kioski nimen, toimijan tai kunnan mukaan.">
+  <meta property="og:url" content="https://jaatelo.jukkan.com/">
+  <meta property="og:image" content="https://jaatelo.jukkan.com/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Jäätelötuutti ja Oiva-arvosanojen värisiä karttapisteitä.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Jäätelötutka – Suomen jäätelökioskit kartalla">
+  <meta name="twitter:description" content="242 jäätelökioskia Oiva-arvosanoineen. Etsi lähin testattu kioski nimen, toimijan tai kunnan mukaan.">
+  <meta name="twitter:image" content="https://jaatelo.jukkan.com/og-image.png">
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://tiles.openfreemap.org">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.16.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <main class="map-stage">
+      <div id="map"></div>
+
+      <header class="topbar">
+        <div class="brandbar">
+          <div class="brand-copy">
+            <p class="eyebrow">Beta</p>
+            <h1>Jäätelötutka</h1>
+          </div>
+          <div class="brand-actions">
+            <button id="info-button" class="ghost-button info-button" type="button" aria-haspopup="dialog" aria-controls="info-dialog">Mikä tämä on?</button>
+            <button id="locate-btn" class="locate-button" type="button">Paikanna</button>
+          </div>
+        </div>
+
+        <div class="searchbar">
+          <input id="search" type="search" placeholder="Hae kioskia tai kuntaa" aria-label="Hae kioskia, toimijaa tai kuntaa">
+          <button id="filters-toggle" class="ghost-button" type="button" aria-expanded="false">Suodattimet</button>
+        </div>
+
+        <p id="locate-status" class="status-pill">Selaimen sijaintia käytetään vain etäisyyksien laskentaan.</p>
+
+        <section id="filters-panel" class="filters-panel" hidden>
+          <div class="filters-grid">
+            <div class="field">
+              <label for="grade-filter">Arvosana</label>
+              <select id="grade-filter">
+                <option value="">Kaikki</option>
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="mode-filter">Sijaintitila</label>
+              <select id="mode-filter">
+                <option value="">Kaikki</option>
+                <option value="fixed">Vain kiinteät</option>
+                <option value="mobile">Vain liikkuvat</option>
+                <option value="exact">Vain tarkat pisteet</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="freshness-filter">Tarkastuksen ikä</label>
+              <select id="freshness-filter">
+                <option value="">Kaikki</option>
+                <option value="12">Alle vuosi</option>
+                <option value="24">Alle 2 vuotta</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sort">Järjestys</label>
+              <select id="sort">
+                <option value="distance">Etäisyys</option>
+                <option value="date">Tuorein tarkastus</option>
+                <option value="grade">Heikoin arvosana ensin</option>
+                <option value="name">Nimi A-Ö</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="legend-inline" id="legend-inline"></div>
+        </section>
+      </header>
+
+      <section id="bottom-sheet" class="bottom-sheet is-peek">
+        <button id="sheet-toggle" class="sheet-handle" type="button" aria-expanded="false">
+          <span class="handle-bar"></span>
+          <span class="sheet-title">Tulokset</span>
+          <span id="results-count" class="sheet-count muted"></span>
+        </button>
+
+        <div class="sheet-body">
+          <section id="summary" class="summary-strip"></section>
+
+          <div id="map-empty" class="map-empty">
+            <strong>Karttapisteitä ei löytynyt.</strong>
+            <span>Suodata vähemmän tai tarkista, onko kyse liikkuvista kioskeista.</span>
+          </div>
+
+          <section class="results-panel">
+            <div id="results" class="results"></div>
+          </section>
+        </div>
+      </section>
+
+      <dialog id="info-dialog" class="info-dialog" aria-labelledby="info-title">
+        <form method="dialog" class="info-dialog-card">
+          <div class="info-dialog-head">
+            <div>
+              <p class="eyebrow">Tietoa datasta</p>
+              <h2 id="info-title">Mikä Jäätelötutka on?</h2>
+            </div>
+            <button class="dialog-close" type="submit" aria-label="Sulje">×</button>
+          </div>
+
+          <div class="info-copy">
+            <p>Jäätelötutka näyttää Ylen jäätelökioskijutusta poimitut kioskirivit kartalla ja listana. Arvosanat perustuvat Ruokaviraston Oiva-tarkastuksiin.</p>
+            <p>Ylen jutun mukaan tiedot haettiin Oivahymy-sivustolta <strong>14.7.2026</strong>, rajattiin kioskeihin joiden nimessä on sana <strong>jäätelökioski</strong>, ja mukaan otettiin vain vuosien <strong>2024–2026</strong> tarkastukset. Jokaisesta kioskista mukana on <strong>1–3 tuoreinta tarkastusta</strong>.</p>
+            <p>Kaikki pisteet eivät ole yhtä tarkkoja. Liikkuvilla kioskeilla ei ole katuosoitetta, joten ne piirretään kunnan keskustan kohdalle ontolla renkaalla — ne kertovat, missä kunnassa kioski toimii, eivät sen tarkkaa paikkaa. Siksi niille ei myöskään tarjota navigointia.</p>
+            <p>Arvosana kertoo vain tarkastushetkestä. Yli puolitoista vuotta vanhat tarkastukset on merkitty listaan erikseen.</p>
+          </div>
+
+          <div class="info-links">
+            <a class="article-link" href="https://yle.fi/a/74-20235304" target="_blank" rel="noreferrer">Avaa Ylen alkuperäinen juttu</a>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@5.16.0/dist/maplibre-gl.js"></script>
+  <script src="./data/kiosks.js"></script>
+  <script src="./data/municipalities.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

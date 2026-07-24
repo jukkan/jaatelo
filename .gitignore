@@ -1,0 +1,6 @@
+geocoded/
+node_modules/
+
+# Reference screenshots from UI iteration. Kept locally but not committed: GitHub
+# Pages serves everything in the repo, and this is ~16 MB nobody needs to download.
+test/
