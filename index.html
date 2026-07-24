@@ -41,8 +41,18 @@
       <header class="topbar">
         <div class="brandbar">
           <div class="brand-copy">
-            <p class="eyebrow">Beta</p>
-            <h1>Jäätelötutka</h1>
+            <div class="wordmark">
+              <!-- viewBox cropped to the artwork so the cone fills its box instead of
+                   floating in empty margin. -->
+              <svg class="brand-mark" viewBox="27 24 46 65" role="img" aria-label="Jäätelötuutti">
+                <polygon points="35.5,54.5 64.5,54.5 50,87.5" fill="#e8b06a"/>
+                <path d="M38 58.5 L50 84 L62 58.5" fill="none" stroke="#cf9450" stroke-width="1.6" stroke-linecap="round"/>
+                <circle cx="41.5" cy="50" r="11.5" fill="#ffd6e8"/>
+                <circle cx="58.5" cy="50" r="11.5" fill="#fff3c8"/>
+                <circle cx="50" cy="39.5" r="12.8" fill="#b8ecd8"/>
+              </svg>
+              <h1>Jäätelötutka</h1>
+            </div>
           </div>
           <div class="brand-actions">
             <button id="info-button" class="ghost-button info-button" type="button" aria-haspopup="dialog" aria-controls="info-dialog">Mikä tämä on?</button>
@@ -55,7 +65,7 @@
           <button id="filters-toggle" class="ghost-button" type="button" aria-expanded="false">Suodattimet</button>
         </div>
 
-        <p id="locate-status" class="status-pill">Selaimen sijaintia käytetään vain etäisyyksien laskentaan.</p>
+        <p id="locate-status" class="visually-hidden" role="status" aria-live="polite"></p>
 
         <section id="filters-panel" class="filters-panel" hidden>
           <div class="filters-grid">
@@ -137,6 +147,7 @@
             <p>Ylen jutun mukaan tiedot haettiin Oivahymy-sivustolta <strong>14.7.2026</strong>, rajattiin kioskeihin joiden nimessä on sana <strong>jäätelökioski</strong>, ja mukaan otettiin vain vuosien <strong>2024–2026</strong> tarkastukset. Jokaisesta kioskista mukana on <strong>1–3 tuoreinta tarkastusta</strong>.</p>
             <p>Kaikki pisteet eivät ole yhtä tarkkoja. Liikkuvilla kioskeilla ei ole katuosoitetta, joten ne piirretään kunnan keskustan kohdalle ontolla renkaalla — ne kertovat, missä kunnassa kioski toimii, eivät sen tarkkaa paikkaa. Siksi niille ei myöskään tarjota navigointia.</p>
             <p>Arvosana kertoo vain tarkastushetkestä. Yli puolitoista vuotta vanhat tarkastukset on merkitty listaan erikseen.</p>
+            <p>Paikannus on vapaaehtoista. Sijaintiasi ei lähetetä mihinkään eikä tallenneta — sitä käytetään vain etäisyyksien laskemiseen omassa selaimessasi.</p>
           </div>
 
           <div class="info-links">

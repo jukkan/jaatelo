@@ -39,7 +39,15 @@ Traps, all learned the hard way:
 
 - The screenshot path must be a **Windows** path.
 - `--window-size` does not set the layout viewport (it clamps to ~500px minimum). Measure `window.innerWidth` before concluding anything about narrow-viewport layout — a "cut off" screenshot is usually just this.
-- `--virtual-time-budget` fast-forwards timers while real network I/O still takes real time. Polling loops therefore exhaust instantly, and it does **not** advance the Cache API or Web Worker round-trips. Since clustering runs in a worker, `queryRenderedFeatures` on the cluster layers returns 0 under virtual time even when the map is correct. Verify clustering from a screenshot against the real style, not from a probe.
+- `--virtual-time-budget` fast-forwards timers while real network I/O still takes real time. Polling loops therefore exhaust instantly, and it does **not** advance the Cache API or Web Worker round-trips. Since the geojson source is processed in a worker, both clusters and markers render as nothing under virtual time even when the map is perfectly correct.
+
+**To verify anything involving map rendering, use the real-time harness instead.** Drop `--virtual-time-budget` entirely and hold the `load` event open with a stalled request, which makes Chrome's `--screenshot` / `--dump-dom` wait in real wall-clock time:
+
+```bash
+node /path/to/scratchpad/serve.mjs   # static server + a /slow?ms= endpoint that stalls
+```
+
+Then in a copy of `index.html`, add `<img src="/slow?ms=16000">`, drive the UI from a `DOMContentLoaded` handler with real `setTimeout` delays, and write findings into `document.title`. This is how the cone markers were confirmed (16 rendered points across 4 icon variants at zoom 13); every "the map is blank" result before it was the harness, not the app.
 - The remote basemap style is flaky headless; a blank map with a populated list is usually the tile fetch losing the race, not a regression. `map.getSource("kiosks")._data` is not the GeoJSON you passed in v5 — don't assert on it.
 
 ## Architecture
@@ -61,7 +69,9 @@ There is no diffing and no row caps — add a filter to `activeRows()` and it fl
 - `stale` — inspection older than `STALE_MONTHS` (18)
 - `latestInspection` — newest entry of `tarkastukset`, source of the Oiva report URL
 
-**Mobile kiosks.** Rows with no address but a municipality get their municipality centroid from `data/municipalities.js`, drawn as a hollow ring. `spreadFromCentroid()` fans multiple kiosks in one municipality around the centre on a golden-angle spiral, keyed off a module-level counter — Kuopio has 10, which would otherwise stack on one unclickable pixel. The offset is index-derived so a kiosk never moves between renders.
+**Markers.** Kiosk pins are ice cream cones drawn to a canvas in `coneMarkerImage()`, registered via `map.addImage()` in `registerMarkerImages()`, and painted by a **symbol** layer whose `icon-image` reads a per-feature `icon` property (built by `iconIdFor()`). Doing it this way keeps the art GPU-rendered inside the clustered source — DOM markers would cost clustering and reintroduce the desync-from-canvas artifact. Two variants per grade: solid for geocoded points, hollow-scoop for `kunta` ones. `icon-anchor` is `bottom` so the cone's tip marks the location, which is why popups use the per-anchor `POPUP_OFFSET` rather than a single radial offset.
+
+**Mobile kiosks.** Rows with no address but a municipality get their municipality centroid from `data/municipalities.js`, drawn as a hollow-scoop cone. `spreadFromCentroid()` fans multiple kiosks in one municipality around the centre on a golden-angle spiral, keyed off a module-level counter — Kuopio has 10, which would otherwise stack on one unclickable pixel. The offset is index-derived so a kiosk never moves between renders.
 
 **Geocoding (`scripts/geocode_kiosks.mjs`) — offline enrichment, not part of the app.** It loads `data/kiosks.js` through `vm.runInNewContext` with a fake `window`, geocodes each non-mobile kiosk, then re-serialises the enriched array back over the same file. Per kiosk it tries up to four query shapes (`buildQueries`), scores every candidate (`scoreResult`: postal code, locality, address tokens, address type, query kind), and stops early on a strong hit. `classifyConfidence` produces `exact` / `approximate` / `mobile` / `none`, which drives marker styling, the location-mode filter, and popup wording.
 

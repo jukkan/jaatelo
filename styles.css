@@ -62,8 +62,7 @@ body {
 .brandbar,
 .searchbar,
 .filters-panel,
-.bottom-sheet,
-.status-pill {
+.bottom-sheet {
   backdrop-filter: blur(12px);
 }
 
@@ -91,17 +90,20 @@ body {
   overflow: hidden;
 }
 
+/* Softened and pushed further into the corner: with a coloured cone mark and a
+   gradient wordmark now carrying the header, the blob was competing rather than
+   accenting. */
 .brandbar::after {
   content: "";
   position: absolute;
-  right: -1.6rem;
-  top: -1.8rem;
-  width: 7rem;
-  height: 7rem;
+  right: -2.2rem;
+  top: -2.4rem;
+  width: 6.5rem;
+  height: 6.5rem;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 35% 35%, rgba(255, 244, 250, 0.95), rgba(255, 205, 226, 0.72) 54%, transparent 55%);
-  opacity: 0.9;
+    radial-gradient(circle at 35% 35%, rgba(255, 244, 250, 0.9), rgba(255, 205, 226, 0.6) 54%, transparent 55%);
+  opacity: 0.55;
   pointer-events: none;
 }
 
@@ -143,13 +145,53 @@ h3 {
   letter-spacing: 0.02em;
 }
 
+/* Icon and wordmark read as one lockup, with the cone sized off the cap height so
+   the two scale together. */
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.brand-mark {
+  flex: 0 0 auto;
+  /* Height-driven, width auto: a cone is taller than it is wide, and squaring it
+     would just add side padding. */
+  height: clamp(2.3rem, 8.5vw, 3.5rem);
+  width: auto;
+  filter: drop-shadow(0 2px 3px rgba(15, 67, 89, 0.22));
+}
+
 h1 {
   font-size: clamp(1.35rem, 5vw, 2.45rem);
   line-height: 0.98;
   text-transform: uppercase;
-  color: #0b4d63;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
-  letter-spacing: 0.01em;
+  letter-spacing: 0.005em;
+  background: linear-gradient(103deg, #0b4d63 8%, #1597c3 58%, #35b9d6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Gradient text drops the glyphs out entirely if background-clip is unsupported. */
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+  h1 {
+    background: none;
+    color: #0b4d63;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 h1::before {
@@ -170,6 +212,20 @@ h1::before {
   padding: 0.88rem 1rem;
   background: linear-gradient(135deg, var(--accent), var(--accent-strong));
   color: #fff;
+}
+
+/* The button is the only geolocation feedback now that the status pill is gone. */
+.locate-button[data-state="loading"] {
+  opacity: 0.75;
+  cursor: progress;
+}
+
+.locate-button[data-state="active"] {
+  background: linear-gradient(135deg, #29b673, #0f766e);
+}
+
+.locate-button[data-state="error"] {
+  background: linear-gradient(135deg, #ef7d8f, #c94c63);
 }
 
 .searchbar {
@@ -209,17 +265,6 @@ h1::before {
   min-height: 2.7rem;
   padding: 0.7rem 0.95rem;
   white-space: nowrap;
-}
-
-.status-pill {
-  justify-self: start;
-  max-width: min(100%, 34rem);
-  padding: 0.55rem 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgba(245, 252, 255, 0.88);
-  color: var(--muted);
-  font-size: 0.88rem;
 }
 
 .filters-panel {
@@ -724,11 +769,17 @@ h1::before {
     padding-inline: 0.9rem;
   }
 
-  .summary-strip {
-    grid-template-columns: 1fr 1fr;
+  /* On a 375px phone the two buttons land within ~6px of their content width.
+     Trimming the padding below that keeps the labels off each other. */
+  @media (max-width: 390px) {
+    .locate-button,
+    .info-button {
+      padding-inline: 0.62rem;
+      font-size: 0.86rem;
+    }
   }
 
-  .status-pill {
-    font-size: 0.82rem;
+  .summary-strip {
+    grid-template-columns: 1fr 1fr;
   }
 }

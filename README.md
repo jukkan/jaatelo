@@ -36,7 +36,7 @@ window.JAATELOTUTKA_KIOSKS
 
 Current app features:
 
-- MapLibre map view with clustered kiosk points, rendered as GPU circle layers
+- MapLibre map view with clustered ice cream cone markers, rendered as GPU symbol layers
 - Results panel with kiosk cards
 - Search by kiosk name, operator, municipality, or locality
 - Filters for grade, location mode, inspection age, and sorting
@@ -67,7 +67,7 @@ Implemented approach:
 
 Mobile kiosks are handled as a third, explicitly weaker tier rather than being dropped
 from the map. Where a mobile row names a municipality, it is drawn at that
-municipality's centroid as a hollow ring labelled *"sijainti vaihtelee, piste on kunnan
+municipality's centroid as a hollow-scoop cone labelled *"sijainti vaihtelee, piste on kunnan
 keskusta"*, and the Navigoi button is withheld so no one is ever routed to a guess.
 Several mobile kiosks in one municipality are fanned around the centre on a
 golden-angle spiral so they stay individually clickable.

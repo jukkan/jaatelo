@@ -227,15 +227,85 @@ let mapReady = false;
 let userMarker = null;
 let openPopup = null;
 
-const gradeColorExpr = [
-  "match",
-  ["get", "grade"],
-  "A", gradeColors.A,
-  "B", gradeColors.B,
-  "C", gradeColors.C,
-  "D", gradeColors.D,
-  "#9bb4bf",
-];
+/* ---------- cone markers ---------- */
+
+const WAFFLE = "#e0a05c";
+const UNKNOWN_GRADE_COLOR = "#9bb4bf";
+
+// Marker art is drawn to a canvas and registered with map.addImage, so the icons stay
+// GPU-rendered inside the clustered symbol layer. Drawing them as DOM markers would
+// mean giving up clustering and reintroducing the desync-from-canvas problem.
+function coneMarkerImage(scoopColor, { vague = false } = {}) {
+  const ratio = 3; // fixed, so the sprite is crisp on phones regardless of DPR
+  const w = 30;
+  const h = 40;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w * ratio;
+  canvas.height = h * ratio;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio, ratio);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  const cx = w / 2;
+  const coneTopY = 21;
+  const halfW = 7.5;
+  const scoopY = 13.5;
+  const scoopR = 9;
+
+  // Stroke first, fill second: the fill covers the inner half of the stroke and
+  // leaves a white halo that keeps the marker legible over any basemap colour.
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 3;
+
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW, coneTopY);
+  ctx.lineTo(cx + halfW, coneTopY);
+  ctx.lineTo(cx, h - 2);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fillStyle = vague ? "rgba(224, 160, 92, 0.5)" : WAFFLE;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, scoopY, scoopR, 0, Math.PI * 2);
+  ctx.stroke();
+  if (vague) {
+    // Hollow scoop keeps the "this location is a guess" language the rings had.
+    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = scoopColor;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = scoopColor;
+    ctx.fill();
+  }
+
+  return {
+    data: ctx.getImageData(0, 0, canvas.width, canvas.height),
+    pixelRatio: ratio,
+  };
+}
+
+function iconIdFor(grade, kind) {
+  const key = gradeColors[grade] ? grade : "tuntematon";
+  return `kiosk-${key}${kind === "kunta" ? "-kunta" : ""}`;
+}
+
+function registerMarkerImages() {
+  const variants = [...Object.keys(gradeColors), "tuntematon"];
+  for (const grade of variants) {
+    const color = gradeColors[grade] || UNKNOWN_GRADE_COLOR;
+    for (const vague of [false, true]) {
+      const id = `kiosk-${grade}${vague ? "-kunta" : ""}`;
+      if (map.hasImage(id)) continue;
+      const img = coneMarkerImage(color, { vague });
+      map.addImage(id, img.data, { pixelRatio: img.pixelRatio });
+    }
+  }
+}
 
 function rowsToGeoJson(rows) {
   return {
@@ -250,6 +320,7 @@ function rowsToGeoJson(rows) {
           grade: row.viimeisin_arvosana || "",
           kind: row.locationKind,
           stale: row.stale ? 1 : 0,
+          icon: iconIdFor(row.viimeisin_arvosana, row.locationKind),
         },
         geometry: { type: "Point", coordinates: [row.lon, row.lat] },
       })),
@@ -257,6 +328,8 @@ function rowsToGeoJson(rows) {
 }
 
 function addMapLayers() {
+  registerMarkerImages();
+
   map.addSource(SOURCE_ID, {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
@@ -299,22 +372,20 @@ function addMapLayers() {
 
   map.addLayer({
     id: "kiosk-points",
-    type: "circle",
+    type: "symbol",
     source: SOURCE_ID,
     filter: ["!", ["has", "point_count"]],
+    layout: {
+      "icon-image": ["get", "icon"],
+      // The cone's tip is the actual location, so the sprite hangs above the point.
+      "icon-anchor": "bottom",
+      // Kiosks cluster tightly in city centres; hiding collisions would silently
+      // drop half of Helsinki from the map.
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+    },
     paint: {
-      "circle-color": gradeColorExpr,
-      // A municipality centroid is a guess about a moving kiosk, so it reads as a
-      // hollow ring; a geocoded address reads as a solid dot.
-      "circle-opacity": ["case", ["==", ["get", "kind"], "kunta"], 0.2, 0.95],
-      "circle-radius": ["case", ["==", ["get", "kind"], "kunta"], 9, 8],
-      "circle-stroke-width": ["case", ["==", ["get", "kind"], "kunta"], 2.5, 2],
-      "circle-stroke-color": [
-        "case",
-        ["==", ["get", "kind"], "kunta"], gradeColorExpr,
-        ["==", ["get", "stale"], 1], "#c3d4db",
-        "#ffffff",
-      ],
+      "icon-opacity": ["case", ["==", ["get", "stale"], 1], 0.72, 1],
     },
   });
 
@@ -347,9 +418,23 @@ function popupHtml(row) {
     </div>`;
 }
 
+// Per-anchor offsets: the marker occupies ~40px directly above its coordinate, so a
+// single radial offset would tuck the popup underneath the cone whenever MapLibre
+// decided to anchor downwards.
+const POPUP_OFFSET = {
+  top: [0, 6],
+  "top-left": [0, 6],
+  "top-right": [0, 6],
+  bottom: [0, -42],
+  "bottom-left": [0, -42],
+  "bottom-right": [0, -42],
+  left: [14, -20],
+  right: [-14, -20],
+};
+
 function showPopupFor(row) {
   if (openPopup) openPopup.remove();
-  openPopup = new maplibregl.Popup({ offset: 14, maxWidth: "300px" })
+  openPopup = new maplibregl.Popup({ offset: POPUP_OFFSET, maxWidth: "300px" })
     .setLngLat([row.lon, row.lat])
     .setHTML(popupHtml(row))
     .addTo(map);
@@ -588,12 +673,36 @@ function apply_safe(promise, apply) {
   promise.then(apply).catch(() => apply(null));
 }
 
+// The standing privacy notice was removed from the UI (it lives in the info dialog
+// now), so the button itself carries the state and #locate-status stays as a
+// visually hidden live region for screen readers.
+const LOCATE_LABELS = {
+  idle: "Paikanna",
+  loading: "Haetaan…",
+  active: "Sijainti päällä",
+  error: "Ei onnistunut",
+};
+
+let locateResetTimer = null;
+
+function setLocateState(state, srMessage) {
+  clearTimeout(locateResetTimer);
+  els.locateBtn.textContent = LOCATE_LABELS[state];
+  els.locateBtn.dataset.state = state;
+  els.locateBtn.disabled = state === "loading";
+  els.locateStatus.textContent = srMessage || "";
+
+  if (state === "error") {
+    locateResetTimer = setTimeout(() => setLocateState("idle"), 5000);
+  }
+}
+
 function setLocation(position) {
   userLocationState.current = {
     lat: position.coords.latitude,
     lon: position.coords.longitude,
   };
-  els.locateStatus.textContent = "Sijainti haettu. Etäisyydet lasketaan nykyisestä sijainnista.";
+  setLocateState("active", "Sijainti haettu. Etäisyydet lasketaan nykyisestä sijainnista.");
   map.flyTo({
     center: [userLocationState.current.lon, userLocationState.current.lat],
     zoom: 11,
@@ -607,15 +716,13 @@ function setLocation(position) {
 
 els.locateBtn.addEventListener("click", () => {
   if (!navigator.geolocation) {
-    els.locateStatus.textContent = "Selaimesi ei tue paikannusta.";
+    setLocateState("error", "Selaimesi ei tue paikannusta.");
     return;
   }
-  els.locateStatus.textContent = "Haetaan sijaintia...";
+  setLocateState("loading", "Haetaan sijaintia.");
   navigator.geolocation.getCurrentPosition(
     setLocation,
-    () => {
-      els.locateStatus.textContent = "Sijainnin haku epäonnistui tai lupa evättiin.";
-    },
+    () => setLocateState("error", "Sijainnin haku epäonnistui tai lupa evättiin."),
     { enableHighAccuracy: true, timeout: 8000 },
   );
 });
