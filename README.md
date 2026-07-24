@@ -2,6 +2,8 @@
 
 Static GitHub Pages friendly map app for browsing Finnish ice cream kiosks and their latest Oiva inspection ratings.
 
+<img width="3435" height="1845" alt="image" src="https://github.com/user-attachments/assets/a0a14c4d-ee4a-4ba2-8947-bcbd9f1c945a" />
+
 ## What this is
 
 This project turns the Yle `2026-07-jaatelokioskit` visualisation data into a standalone browser app that:
