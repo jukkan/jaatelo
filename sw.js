@@ -7,7 +7,7 @@
 //
 // Bump CACHE_VERSION whenever a precached file changes.
 
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const SHELL_CACHE = `jaatelotutka-shell-${CACHE_VERSION}`;
 const TILE_CACHE = `jaatelotutka-tiles-${CACHE_VERSION}`;
 
